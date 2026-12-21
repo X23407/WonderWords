@@ -1,0 +1,821 @@
+{
+  "puzzles": [
+    {
+      "id": "daily_1",
+      "title": "Dawn Horizon",
+      "letters": [
+        "B",
+        "R",
+        "I",
+        "G",
+        "H",
+        "T"
+      ],
+      "rows": 6,
+      "cols": 9,
+      "words": [
+        {
+          "word": "BRIGHT",
+          "row": 1,
+          "col": 3,
+          "direction": "horizontal",
+          "meaning": "Giving off strong light, vivid color, or sharp intelligence.",
+          "synonyms": [
+            "vivid",
+            "radiant",
+            "clever"
+          ],
+          "antonyms": [
+            "dim",
+            "dull"
+          ],
+          "example": "A ____ morning cleared away the heavy fog."
+        },
+        {
+          "word": "BIRTH",
+          "row": 1,
+          "col": 3,
+          "direction": "vertical",
+          "meaning": "The arrival of new life or beginning of something.",
+          "synonyms": [
+            "origin",
+            "start",
+            "dawn"
+          ],
+          "antonyms": [
+            "end",
+            "decline"
+          ],
+          "example": "Spring feels like the ____ of a new season."
+        },
+        {
+          "word": "RIGHT",
+          "row": 5,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "Correct, fair, or on the side opposite to left.",
+          "synonyms": [
+            "correct",
+            "true",
+            "proper"
+          ],
+          "antonyms": [
+            "wrong",
+            "left"
+          ],
+          "example": "Take the ____ fork where the signpost leans."
+        },
+        {
+          "word": "GIRT",
+          "row": 0,
+          "col": 5,
+          "direction": "vertical",
+          "meaning": "Encircled or surrounded by a belt, band, or border.",
+          "synonyms": [
+            "bound",
+            "ringed"
+          ],
+          "antonyms": [
+            "unbound"
+          ],
+          "example": "The island is ____ by coral reefs."
+        },
+        {
+          "word": "GRIT",
+          "row": 3,
+          "col": 2,
+          "direction": "horizontal",
+          "meaning": "Courageous resolve, or tiny rough grains of sand.",
+          "synonyms": [
+            "courage",
+            "resolve",
+            "sand"
+          ],
+          "antonyms": [
+            "timidity",
+            "cowardice"
+          ],
+          "example": "It takes real ____ to finish a winter climb."
+        }
+      ],
+      "bonusWords": [
+        "BIG",
+        "BIT",
+        "HIT",
+        "RIB",
+        "RIG"
+      ]
+    },
+    {
+      "id": "daily_2",
+      "title": "Emerald Cove",
+      "letters": [
+        "P",
+        "L",
+        "A",
+        "N",
+        "E",
+        "T"
+      ],
+      "rows": 6,
+      "cols": 8,
+      "words": [
+        {
+          "word": "PLANET",
+          "row": 1,
+          "col": 2,
+          "direction": "horizontal",
+          "meaning": "A large celestial body orbiting a star.",
+          "synonyms": [
+            "world",
+            "globe",
+            "sphere"
+          ],
+          "antonyms": [],
+          "example": "Saturn is famous as the ringed ____."
+        },
+        {
+          "word": "PANEL",
+          "row": 0,
+          "col": 4,
+          "direction": "vertical",
+          "meaning": "A flat section forming part of a wall, door, or board.",
+          "synonyms": [
+            "board",
+            "slate",
+            "sheet"
+          ],
+          "antonyms": [],
+          "example": "Each stained-glass ____ glowed crimson."
+        },
+        {
+          "word": "PLANT",
+          "row": 1,
+          "col": 2,
+          "direction": "vertical",
+          "meaning": "A living organism that grows in soil using sunlight.",
+          "synonyms": [
+            "flora",
+            "herb",
+            "sprout"
+          ],
+          "antonyms": [],
+          "example": "A tiny ____ broke through the stone crack."
+        },
+        {
+          "word": "PLATE",
+          "row": 3,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "A flat dish used for serving or eating meals.",
+          "synonyms": [
+            "dish",
+            "platter",
+            "saucer"
+          ],
+          "antonyms": [],
+          "example": "Warm bread waited on a ceramic ____."
+        },
+        {
+          "word": "LEAP",
+          "row": 0,
+          "col": 0,
+          "direction": "vertical",
+          "meaning": "To jump forcefully across a gap or height.",
+          "synonyms": [
+            "jump",
+            "bound",
+            "vault"
+          ],
+          "antonyms": [
+            "sink",
+            "fall"
+          ],
+          "example": "The deer made a graceful ____ over the brook."
+        },
+        {
+          "word": "TALE",
+          "row": 1,
+          "col": 7,
+          "direction": "vertical",
+          "meaning": "A story of real or imagined events told with flair.",
+          "synonyms": [
+            "story",
+            "fable",
+            "legend"
+          ],
+          "antonyms": [
+            "fact"
+          ],
+          "example": "Elders shared a lively ____ around the hearth."
+        }
+      ],
+      "bonusWords": [
+        "APE",
+        "ATE",
+        "LAP",
+        "LATE",
+        "NET",
+        "PAL",
+        "PAT",
+        "PEA",
+        "PEAT",
+        "TAP",
+        "TAPE",
+        "TEN"
+      ]
+    },
+    {
+      "id": "daily_3",
+      "title": "Silver Mist",
+      "letters": [
+        "S",
+        "I",
+        "L",
+        "V",
+        "E",
+        "R"
+      ],
+      "rows": 5,
+      "cols": 6,
+      "words": [
+        {
+          "word": "SILVER",
+          "row": 4,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "A shiny greyish-white precious metal valued for craft.",
+          "synonyms": [
+            "pewter",
+            "metallic"
+          ],
+          "antonyms": [],
+          "example": "Moonlight spilled like liquid ____ on the bay."
+        },
+        {
+          "word": "LIVES",
+          "row": 0,
+          "col": 0,
+          "direction": "vertical",
+          "meaning": "Existence, lifespans, or the plural of life.",
+          "synonyms": [
+            "exists",
+            "dwells"
+          ],
+          "antonyms": [],
+          "example": "Music enriches people's daily ____."
+        },
+        {
+          "word": "EVIL",
+          "row": 1,
+          "col": 2,
+          "direction": "vertical",
+          "meaning": "Profoundly immoral, harmful, or wicked.",
+          "synonyms": [
+            "wicked",
+            "cruel",
+            "corrupt"
+          ],
+          "antonyms": [
+            "good",
+            "virtuous"
+          ],
+          "example": "The fable warned how greed turns into ____."
+        },
+        {
+          "word": "RISE",
+          "row": 1,
+          "col": 4,
+          "direction": "vertical",
+          "meaning": "To move upward, awaken, or increase in level.",
+          "synonyms": [
+            "ascend",
+            "climb",
+            "grow"
+          ],
+          "antonyms": [
+            "fall",
+            "drop"
+          ],
+          "example": "Fog began to ____ above the warm lake."
+        },
+        {
+          "word": "VEIL",
+          "row": 2,
+          "col": 2,
+          "direction": "horizontal",
+          "meaning": "A light fabric covering the face, head, or hiding a view.",
+          "synonyms": [
+            "shroud",
+            "curtain",
+            "screen"
+          ],
+          "antonyms": [
+            "reveal"
+          ],
+          "example": "A thin ____ of mist drifted past the peaks."
+        }
+      ],
+      "bonusWords": [
+        "LIE",
+        "LIVE",
+        "REV",
+        "SIR",
+        "SIRE",
+        "VILE"
+      ]
+    },
+    {
+      "id": "daily_4",
+      "title": "Whispering Woods",
+      "letters": [
+        "F",
+        "O",
+        "R",
+        "E",
+        "S",
+        "T"
+      ],
+      "rows": 6,
+      "cols": 6,
+      "words": [
+        {
+          "word": "FOREST",
+          "row": 4,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "A dense area covered widely with trees and undergrowth.",
+          "synonyms": [
+            "woods",
+            "timberland",
+            "grove"
+          ],
+          "antonyms": [
+            "desert",
+            "clearing"
+          ],
+          "example": "Moss softened every footstep in the ancient ____."
+        },
+        {
+          "word": "STORE",
+          "row": 0,
+          "col": 3,
+          "direction": "vertical",
+          "meaning": "A shop selling goods, or to keep items for later.",
+          "synonyms": [
+            "shop",
+            "market",
+            "keep"
+          ],
+          "antonyms": [
+            "spend",
+            "use"
+          ],
+          "example": "Squirrels ____ acorns deep inside hollow logs."
+        },
+        {
+          "word": "FORE",
+          "row": 2,
+          "col": 2,
+          "direction": "horizontal",
+          "meaning": "Located at or toward the front of something.",
+          "synonyms": [
+            "front",
+            "ahead",
+            "lead"
+          ],
+          "antonyms": [
+            "rear",
+            "back"
+          ],
+          "example": "Waves dashed against the ____ of the ship."
+        },
+        {
+          "word": "REST",
+          "row": 1,
+          "col": 5,
+          "direction": "vertical",
+          "meaning": "A calm pause from work or movement to regain energy.",
+          "synonyms": [
+            "pause",
+            "break",
+            "repose"
+          ],
+          "antonyms": [
+            "work",
+            "motion"
+          ],
+          "example": "We stopped for a short ____ beside the creek."
+        },
+        {
+          "word": "ROSE",
+          "row": 0,
+          "col": 1,
+          "direction": "horizontal",
+          "meaning": "A fragrant flower with thorny stems, or moved upward.",
+          "synonyms": [
+            "bloom",
+            "blossom",
+            "ascended"
+          ],
+          "antonyms": [
+            "fell",
+            "sank"
+          ],
+          "example": "A wild pink ____ climbed the garden trellis."
+        },
+        {
+          "word": "SOFT",
+          "row": 2,
+          "col": 0,
+          "direction": "vertical",
+          "meaning": "Gentle to the touch, smooth, or quiet in sound.",
+          "synonyms": [
+            "gentle",
+            "plush",
+            "tender"
+          ],
+          "antonyms": [
+            "hard",
+            "harsh"
+          ],
+          "example": "Fresh ____ snow blanketed the wooden porch."
+        }
+      ],
+      "bonusWords": [
+        "FORT",
+        "FORTS",
+        "FROST",
+        "OFT",
+        "ORE",
+        "ROE",
+        "ROT",
+        "ROTS",
+        "SET",
+        "SORE",
+        "SORT",
+        "TOE"
+      ]
+    },
+    {
+      "id": "daily_5",
+      "title": "Stone Arch",
+      "letters": [
+        "B",
+        "R",
+        "I",
+        "D",
+        "G",
+        "E"
+      ],
+      "rows": 6,
+      "cols": 8,
+      "words": [
+        {
+          "word": "BRIDGE",
+          "row": 0,
+          "col": 4,
+          "direction": "vertical",
+          "meaning": "A structure built to cross a river, valley, or road.",
+          "synonyms": [
+            "span",
+            "overpass",
+            "arch"
+          ],
+          "antonyms": [],
+          "example": "A wooden ____ linked the twin cliffs."
+        },
+        {
+          "word": "BRIDE",
+          "row": 3,
+          "col": 1,
+          "direction": "horizontal",
+          "meaning": "A woman on her wedding day.",
+          "synonyms": [
+            "spouse",
+            "newlywed"
+          ],
+          "antonyms": [
+            "groom"
+          ],
+          "example": "Fresh jasmine crowned the smiling ____."
+        },
+        {
+          "word": "RIDGE",
+          "row": 5,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "A long, narrow elevated hilltop or mountain crest.",
+          "synonyms": [
+            "crest",
+            "spine",
+            "ledge"
+          ],
+          "antonyms": [
+            "valley",
+            "trench"
+          ],
+          "example": "Pine trees marched along the windy ____."
+        },
+        {
+          "word": "BIRD",
+          "row": 0,
+          "col": 4,
+          "direction": "horizontal",
+          "meaning": "A feathered animal with wings, usually able to fly.",
+          "synonyms": [
+            "avian",
+            "fowl"
+          ],
+          "antonyms": [],
+          "example": "A blue ____ sang from the cedar branch."
+        },
+        {
+          "word": "DIRE",
+          "row": 0,
+          "col": 7,
+          "direction": "vertical",
+          "meaning": "Extremely serious, urgent, or dreadful.",
+          "synonyms": [
+            "urgent",
+            "critical",
+            "grave"
+          ],
+          "antonyms": [
+            "mild",
+            "trivial"
+          ],
+          "example": "Storm flags warned sailors of ____ weather."
+        },
+        {
+          "word": "GRID",
+          "row": 2,
+          "col": 2,
+          "direction": "vertical",
+          "meaning": "A framework of evenly spaced horizontal and vertical lines.",
+          "synonyms": [
+            "matrix",
+            "network",
+            "mesh"
+          ],
+          "antonyms": [],
+          "example": "The city streets followed a neat square ____."
+        }
+      ],
+      "bonusWords": [
+        "BED",
+        "BID",
+        "BIDE",
+        "BIG",
+        "DIG",
+        "GIRD",
+        "RED",
+        "RIB",
+        "RIDE",
+        "RIG"
+      ]
+    },
+    {
+      "id": "daily_6",
+      "title": "Cloud Citadel",
+      "letters": [
+        "C",
+        "A",
+        "S",
+        "T",
+        "L",
+        "E"
+      ],
+      "rows": 6,
+      "cols": 7,
+      "words": [
+        {
+          "word": "CASTLE",
+          "row": 0,
+          "col": 3,
+          "direction": "vertical",
+          "meaning": "A large fortified stone residence from medieval times.",
+          "synonyms": [
+            "fortress",
+            "palace",
+            "keep"
+          ],
+          "antonyms": [
+            "hut",
+            "shack"
+          ],
+          "example": "Flags rippled atop the hillside ____."
+        },
+        {
+          "word": "SCALE",
+          "row": 1,
+          "col": 1,
+          "direction": "horizontal",
+          "meaning": "A device for weighing, a size ratio, or fish armor.",
+          "synonyms": [
+            "measure",
+            "balance",
+            "climb"
+          ],
+          "antonyms": [],
+          "example": "He sketched the harbor wall to ____."
+        },
+        {
+          "word": "EAST",
+          "row": 1,
+          "col": 5,
+          "direction": "vertical",
+          "meaning": "The compass direction where the sun rises.",
+          "synonyms": [
+            "orient",
+            "sunrise"
+          ],
+          "antonyms": [
+            "west"
+          ],
+          "example": "Golden clouds gathered far to the ____."
+        },
+        {
+          "word": "LATE",
+          "row": 4,
+          "col": 3,
+          "direction": "horizontal",
+          "meaning": "Arriving after the expected, proper, or usual time.",
+          "synonyms": [
+            "tardy",
+            "delayed",
+            "overdue"
+          ],
+          "antonyms": [
+            "early",
+            "prompt"
+          ],
+          "example": "We hurried so we would not be ____ for dinner."
+        },
+        {
+          "word": "SALT",
+          "row": 3,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "A white mineral used to season and preserve food.",
+          "synonyms": [
+            "brine",
+            "seasoning"
+          ],
+          "antonyms": [
+            "sugar"
+          ],
+          "example": "Sea ____ sparkled along the rocky tide pool."
+        },
+        {
+          "word": "SEAL",
+          "row": 1,
+          "col": 1,
+          "direction": "vertical",
+          "meaning": "A marine mammal, or a stamp closing an envelope.",
+          "synonyms": [
+            "stamp",
+            "shut",
+            "close"
+          ],
+          "antonyms": [
+            "open",
+            "unseal"
+          ],
+          "example": "A wax ____ secured the royal letter."
+        }
+      ],
+      "bonusWords": [
+        "ACE",
+        "ACT",
+        "ACTS",
+        "ATE",
+        "CAST",
+        "CAT",
+        "LACE",
+        "LAST",
+        "SAT",
+        "SCAT",
+        "SET",
+        "SLAT",
+        "TALE"
+      ]
+    },
+    {
+      "id": "daily_7",
+      "title": "Harbor Glow",
+      "letters": [
+        "C",
+        "O",
+        "A",
+        "S",
+        "T",
+        "B"
+      ],
+      "rows": 5,
+      "cols": 8,
+      "words": [
+        {
+          "word": "COAST",
+          "row": 2,
+          "col": 3,
+          "direction": "horizontal",
+          "meaning": "The stretch of land located right next to the sea.",
+          "synonyms": [
+            "shore",
+            "seaboard",
+            "beach"
+          ],
+          "antonyms": [
+            "inland"
+          ],
+          "example": "Lighthouses dot the rugged rocky ____."
+        },
+        {
+          "word": "ACTS",
+          "row": 1,
+          "col": 3,
+          "direction": "vertical",
+          "meaning": "Deeds performed, or main divisions of a stage play.",
+          "synonyms": [
+            "deeds",
+            "actions",
+            "scenes"
+          ],
+          "antonyms": [
+            "inaction"
+          ],
+          "example": "Kind ____ warm even the coldest winter day."
+        },
+        {
+          "word": "BOAT",
+          "row": 0,
+          "col": 5,
+          "direction": "vertical",
+          "meaning": "A small vessel used to travel over water.",
+          "synonyms": [
+            "ship",
+            "craft",
+            "skiff"
+          ],
+          "antonyms": [],
+          "example": "A painted wooden ____ waited at the pier."
+        },
+        {
+          "word": "CAST",
+          "row": 3,
+          "col": 0,
+          "direction": "horizontal",
+          "meaning": "To throw lightly, or the actors performing in a play.",
+          "synonyms": [
+            "throw",
+            "toss",
+            "troupe"
+          ],
+          "antonyms": [
+            "catch",
+            "keep"
+          ],
+          "example": "Evening peaks ____ long shadows over the lake."
+        },
+        {
+          "word": "COAT",
+          "row": 1,
+          "col": 1,
+          "direction": "vertical",
+          "meaning": "An outer garment worn to stay warm in cool weather.",
+          "synonyms": [
+            "jacket",
+            "overcoat",
+            "cloak"
+          ],
+          "antonyms": [],
+          "example": "Button your wool ____ before stepping outside."
+        },
+        {
+          "word": "OATS",
+          "row": 0,
+          "col": 7,
+          "direction": "vertical",
+          "meaning": "Cereal grains widely eaten as warm porridge or baked goods.",
+          "synonyms": [
+            "grain",
+            "cereal"
+          ],
+          "antonyms": [],
+          "example": "She stirred cinnamon into a bowl of warm ____."
+        }
+      ],
+      "bonusWords": [
+        "ACT",
+        "BATS",
+        "BOA",
+        "CAT",
+        "SAT",
+        "SCAT",
+        "STAB",
+        "TABS"
+      ]
+    }
+  ]
+}
