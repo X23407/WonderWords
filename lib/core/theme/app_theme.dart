@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTheme {
   const AppTheme._();
@@ -11,6 +12,36 @@ class AppTheme {
   static const Color successTeal = Color(0xFF2A9D8F);
   static const Color errorCoral = Color(0xFFE05A47);
 
+  /// Status & navigation bar style for light cream screens (Worlds, Dictionary, Settings).
+  static SystemUiOverlayStyle lightSystemOverlay() {
+    return const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: surfaceCream,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    );
+  }
+
+  /// Dynamically picks dark or light system bar icons based on background luminance.
+  static SystemUiOverlayStyle overlayForBackground({
+    required Color topColor,
+    required Color bottomColor,
+  }) {
+    final topIsLight = topColor.computeLuminance() > 0.45;
+    final bottomIsLight = bottomColor.computeLuminance() > 0.45;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: topIsLight ? Brightness.dark : Brightness.light,
+      statusBarBrightness: topIsLight ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          bottomIsLight ? Brightness.dark : Brightness.light,
+    );
+  }
+
   static ThemeData light() {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: const Color(0xFF1E6F9F),
@@ -22,12 +53,15 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: surfaceCream,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
+      appBarTheme: AppBarTheme(
+        backgroundColor: surfaceCream,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0.5,
         centerTitle: true,
         foregroundColor: inkDark,
-        titleTextStyle: TextStyle(
+        systemOverlayStyle: lightSystemOverlay(),
+        titleTextStyle: const TextStyle(
           color: inkDark,
           fontSize: 20,
           fontWeight: FontWeight.w700,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wow_clone/core/constants/game_constants.dart';
+import 'package:wow_clone/core/puzzle/crossword_generator.dart';
 import 'package:wow_clone/core/theme/app_theme.dart';
 import 'package:wow_clone/core/widgets/coin_pill.dart';
 import 'package:wow_clone/core/widgets/wonder_backdrop.dart';
@@ -18,9 +20,11 @@ class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({
     super.key,
     required this.level,
+    this.isPractice = false,
   });
 
   final LevelModel level;
+  final bool isPractice;
 
   @override
   ConsumerState<GameScreen> createState() => _GameScreenState();
@@ -29,6 +33,20 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   final GlobalKey _stackKey = GlobalKey();
   final Map<String, GlobalKey> _cluePillKeys = {};
+
+  GameSessionKey get _sessionKey =>
+      GameSessionKey(widget.level, isPractice: widget.isPractice);
+
+  Set<String> _currentFoundWords() => widget.isPractice
+      ? ref.read(gameSessionProvider(_sessionKey)).practiceFoundWords
+      : ref.read(progressProvider).foundWordsFor(widget.level.id);
+
+  Set<ClueType> _currentUnlockedClues(String word) => widget.isPractice
+      ? (ref
+              .read(gameSessionProvider(_sessionKey))
+              .practiceUnlockedClues[word.toUpperCase()] ??
+          const {})
+      : ref.read(progressProvider).unlockedCluesFor(widget.level.id, word);
 
   String? _toastMessage;
   Color _toastColor = AppTheme.inkDark;
@@ -172,12 +190,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       return;
     }
     // Next tap on empty space clears any highlighted blank word.
-    ref.read(gameSessionProvider(widget.level).notifier).clearSelectedWord();
+    ref.read(gameSessionProvider(_sessionKey).notifier).clearSelectedWord();
   }
 
   void _toggleClueMenu() {
-    final found = ref.read(progressProvider).foundWordsFor(widget.level.id);
-    final hasUnsolved = widget.level.words.any((w) => !found.contains(w.word));
+    final activeLevel = ref.read(gameSessionProvider(_sessionKey)).level;
+    final found = _currentFoundWords();
+    final hasUnsolved = activeLevel.words.any((w) => !found.contains(w.word));
     if (!hasUnsolved) {
       _showToast('All words solved!', color: AppTheme.successTeal);
       return;
@@ -211,13 +230,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => BonusJarSheet(level: widget.level),
+      builder: (_) => BonusJarSheet(
+        level: ref.read(gameSessionProvider(_sessionKey)).level,
+      ),
     );
   }
 
   void _onBoardCellTap(List<CrosswordWord> cellWords) {
-    final progress = ref.read(progressProvider);
-    final foundWords = progress.foundWordsFor(widget.level.id);
+    final foundWords = _currentFoundWords();
     final hasUnsolved = cellWords.any((w) => !foundWords.contains(w.word));
 
     if (_expandedClueWord != null) {
@@ -229,19 +249,20 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         _dismissToast();
       }
       ref
-          .read(gameSessionProvider(widget.level).notifier)
+          .read(gameSessionProvider(_sessionKey).notifier)
           .toggleUnsolvedSelection(cellWords);
     } else if (cellWords.isNotEmpty) {
       final word = cellWords.first;
+      final meaning = word.meta.meaning.trim();
       _showToast(
-        '${word.word}: ${word.meta.meaning}',
+        meaning.isNotEmpty ? '${word.word}: $meaning' : '${word.word} — Valid word!',
         color: widget.level.palette.accent,
       );
     }
   }
 
   Future<void> _onBubbleSelectClue(ClueType type) async {
-    final controller = ref.read(gameSessionProvider(widget.level).notifier);
+    final controller = ref.read(gameSessionProvider(_sessionKey).notifier);
     final target = controller.resolveTargetWord(preferredClueType: type);
     if (target == null) {
       _showToast('All words solved!', color: AppTheme.successTeal);
@@ -256,9 +277,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       return;
     }
 
-    final progress = ref.read(progressProvider);
-    final alreadyUnlocked =
-        progress.unlockedCluesFor(widget.level.id, target.word).contains(type);
+    final alreadyUnlocked = _currentUnlockedClues(target.word).contains(type);
 
     if (alreadyUnlocked) {
       // Single source of truth: highlight the word and expand its overlay pill.
@@ -290,7 +309,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   Future<void> _onBubbleRevealLetter() async {
-    final controller = ref.read(gameSessionProvider(widget.level).notifier);
+    final controller = ref.read(gameSessionProvider(_sessionKey).notifier);
     final target = controller.resolveTargetWord();
     if (target == null) {
       return;
@@ -315,17 +334,26 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   Future<void> _onWordSubmitted(String word) async {
-    final controller = ref.read(gameSessionProvider(widget.level).notifier);
+    final controller = ref.read(gameSessionProvider(_sessionKey).notifier);
     final result = await controller.submitWord(word);
     if (!mounted) return;
 
     switch (result.kind) {
       case SubmitFeedbackKind.foundTarget:
-        _showToast('${result.word} — Nice!', color: AppTheme.successTeal);
+        _showToast(
+          result.message.contains('fits')
+              ? result.message
+              : '${result.word} — Nice!',
+          color: AppTheme.successTeal,
+        );
         break;
       case SubmitFeedbackKind.foundBonus:
-        _showToast('${result.word} saved to Bonus Jar!',
-            color: AppTheme.coinGoldDark);
+        _showToast(
+          result.message.isNotEmpty
+              ? '${result.word} — ${result.message}'
+              : '${result.word} saved to Bonus Jar!',
+          color: AppTheme.coinGoldDark,
+        );
         break;
       case SubmitFeedbackKind.alreadyFound:
         _showToast(result.message, color: AppTheme.inkDark);
@@ -346,33 +374,67 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   void _showCompleteDialog(int rewardEarned) {
     final content = ref.read(gameContentProvider).value;
+    final progress = ref.read(progressProvider);
+    final activeLevel = ref.read(gameSessionProvider(_sessionKey)).level;
+    final isDictPractice = activeLevel.id.startsWith('dict_');
     LevelModel? nextLevel;
-    if (content != null && !widget.level.isDaily) {
-      final all = content.allCampaignLevels;
-      final idx = all.indexWhere((l) => l.id == widget.level.id);
-      if (idx >= 0 && idx + 1 < all.length) {
-        nextLevel = all[idx + 1];
-      }
+    if (isDictPractice && content != null) {
+      nextLevel = CrosswordGenerator.generateFromCandidates(
+        candidateSeeds: progress.learnedWords.toList(),
+        dictionary: content.buildFullDictionary(),
+        idPrefix: 'dict',
+        title: 'Dictionary Practice',
+        wonderId: 'dictionary_practice',
+        wonderTitle: 'Dictionary Practice',
+        palette: activeLevel.palette,
+        avoidSeeds: progress.recentReplayLevelIds
+            .where((id) => id.startsWith('dict_'))
+            .map((id) => id.replaceFirst('dict_', ''))
+            .toList(),
+      );
+    } else if (widget.isPractice && content != null) {
+      nextLevel = pickRandomCompletedLevel(content, progress);
+    } else if (content != null && !activeLevel.isDaily) {
+      nextLevel = content.level(activeLevel.number + 1);
     }
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => LevelCompleteDialog(
-        level: widget.level,
+        level: activeLevel,
         rewardEarned: rewardEarned,
         hasNextLevel: nextLevel != null,
-        onNextLevel: () {
+        isPractice: widget.isPractice,
+        onNextLevel: () async {
           Navigator.of(ctx).pop();
+          final targetNext = nextLevel;
+          if (targetNext == null) return;
+          if (widget.isPractice) {
+            await ref
+                .read(progressProvider.notifier)
+                .recordRecentReplay(targetNext.id);
+            if (targetNext.id == widget.level.id) {
+              ref.invalidate(gameSessionProvider(_sessionKey));
+            }
+          }
+          if (!mounted) return;
           Navigator.of(context).pushReplacement(
             MaterialPageRoute<void>(
-              builder: (_) => GameScreen(level: nextLevel!),
+              builder: (_) => GameScreen(
+                level: targetNext,
+                isPractice: widget.isPractice,
+              ),
             ),
           );
         },
         onGoHome: () {
           Navigator.of(ctx).pop();
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.isPractice) {
+            Navigator.of(context).pop();
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         },
       ),
     );
@@ -380,21 +442,29 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(gameSessionProvider(widget.level));
-    final controller = ref.read(gameSessionProvider(widget.level).notifier);
+    final session = ref.watch(gameSessionProvider(_sessionKey));
+    final controller = ref.read(gameSessionProvider(_sessionKey).notifier);
     final progress = ref.watch(progressProvider);
-    final foundWords = progress.foundWordsFor(widget.level.id);
+    final activeLevel = session.level;
+    final foundWords = widget.isPractice
+        ? session.practiceFoundWords
+        : progress.foundWordsFor(activeLevel.id);
+    final revealedCells = widget.isPractice
+        ? session.practiceRevealedCells
+        : progress.revealedCellsFor(activeLevel.id);
 
     final unlockedCluesByWord = <String, Set<ClueType>>{
-      for (final w in widget.level.words)
-        w.word: progress.unlockedCluesFor(widget.level.id, w.word),
+      for (final w in activeLevel.words)
+        w.word: widget.isPractice
+            ? (session.practiceUnlockedClues[w.word] ?? const {})
+            : progress.unlockedCluesFor(activeLevel.id, w.word),
     };
 
     // Determine currently selected unsolved word (null if none selected).
     CrosswordWord? selectedUnsolved;
     if (session.selectedWordForClue != null &&
         !foundWords.contains(session.selectedWordForClue)) {
-      for (final w in widget.level.words) {
+      for (final w in activeLevel.words) {
         if (w.word == session.selectedWordForClue) {
           selectedUnsolved = w;
           break;
@@ -404,13 +474,18 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
     final bubbleRevealCost = GameConstants.letterRevealCost(
       selectedUnsolved != null
-          ? progress.letterRevealCountFor(widget.level.id, selectedUnsolved.word)
+          ? (widget.isPractice
+              ? (session.practiceRevealCounts[selectedUnsolved.word] ?? 0)
+              : progress.letterRevealCountFor(
+                  activeLevel.id,
+                  selectedUnsolved.word,
+                ))
           : 0,
     );
 
     // Show currently unlocked clues for any unsolved word in a compact ribbon.
     final activeClues = <_ClueRibbonItem>[];
-    for (final w in widget.level.words) {
+    for (final w in activeLevel.words) {
       if (foundWords.contains(w.word)) continue;
       final unlocked = unlockedCluesByWord[w.word] ?? const {};
       if (unlocked.isEmpty) continue;
@@ -445,8 +520,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       }
     }
 
-    return Scaffold(
-      body: Listener(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayForBackground(
+        topColor: widget.level.palette.bgTop,
+        bottomColor: widget.level.palette.bgBottom,
+      ),
+      child: Scaffold(
+        body: Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: _handleScreenPointerDown,
         onPointerMove: _handleScreenPointerMove,
@@ -493,9 +573,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                                   ),
                                 ),
                                 Text(
-                                  widget.level.isDaily
-                                      ? widget.level.title
-                                      : widget.level.wonderTitle,
+                                  widget.level.id.startsWith('dict_')
+                                      ? 'Dictionary Practice'
+                                      : (widget.isPractice
+                                          ? 'Practice Replay • ${widget.level.wonderTitle}'
+                                          : (widget.level.isDaily
+                                              ? widget.level.title
+                                              : widget.level.wonderTitle)),
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -515,10 +599,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: CrosswordBoard(
-                            level: widget.level,
+                            level: activeLevel,
                             foundWords: foundWords,
-                            revealedCells:
-                                progress.revealedCellsFor(widget.level.id),
+                            revealedCells: revealedCells,
                             unlockedCluesByWord: unlockedCluesByWord,
                             lastWordFound: session.lastWordFound,
                             highlightedWord: selectedUnsolved?.word,
@@ -727,6 +810,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
               },
             ),
         ],
+      ),
       ),
       ),
     );

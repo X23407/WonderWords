@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wow_clone/core/constants/game_constants.dart';
+import 'package:wow_clone/core/puzzle/substitution_resolver.dart';
+import 'package:wow_clone/core/puzzle/word_rules.dart';
 import 'package:wow_clone/core/services/audio_service.dart';
 import 'package:wow_clone/data/models/game_progress.dart';
 import 'package:wow_clone/data/models/level_model.dart';
@@ -52,9 +54,29 @@ class RevealLetterResult {
   final String message;
 }
 
+/// Family parameter distinguishing normal saved play from a fresh Practice Replay
+/// session on the same level.
+class GameSessionKey {
+  const GameSessionKey(this.level, {this.isPractice = false});
+
+  final LevelModel level;
+  final bool isPractice;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GameSessionKey &&
+          other.level.id == level.id &&
+          other.isPractice == isPractice);
+
+  @override
+  int get hashCode => Object.hash(level.id, isPractice);
+}
+
 class GameSessionState {
   const GameSessionState({
     required this.level,
+    required this.isPractice,
     required this.wheelLetters,
     required this.activeWord,
     required this.selectedWordForClue,
@@ -65,9 +87,15 @@ class GameSessionState {
     required this.shuffleNonce,
     required this.isCompleted,
     required this.lastRewardEarned,
+    required this.practiceFoundWords,
+    required this.practiceBonusWords,
+    required this.practiceRevealedCells,
+    required this.practiceUnlockedClues,
+    required this.practiceRevealCounts,
   });
 
   final LevelModel level;
+  final bool isPractice;
   final List<String> wheelLetters;
   final String activeWord;
   final String? selectedWordForClue;
@@ -79,8 +107,17 @@ class GameSessionState {
   final bool isCompleted;
   final int lastRewardEarned;
 
+  // Ephemeral session-only state used when [isPractice] is true so saved
+  // campaign progress is never overwritten.
+  final Set<String> practiceFoundWords;
+  final Set<String> practiceBonusWords;
+  final Set<String> practiceRevealedCells;
+  final Map<String, Set<ClueType>> practiceUnlockedClues;
+  final Map<String, int> practiceRevealCounts;
+
   GameSessionState copyWith({
     LevelModel? level,
+    bool? isPractice,
     List<String>? wheelLetters,
     String? activeWord,
     String? selectedWordForClue,
@@ -92,9 +129,15 @@ class GameSessionState {
     int? shuffleNonce,
     bool? isCompleted,
     int? lastRewardEarned,
+    Set<String>? practiceFoundWords,
+    Set<String>? practiceBonusWords,
+    Set<String>? practiceRevealedCells,
+    Map<String, Set<ClueType>>? practiceUnlockedClues,
+    Map<String, int>? practiceRevealCounts,
   }) {
     return GameSessionState(
       level: level ?? this.level,
+      isPractice: isPractice ?? this.isPractice,
       wheelLetters: wheelLetters ?? this.wheelLetters,
       activeWord: activeWord ?? this.activeWord,
       selectedWordForClue: clearSelectedWord
@@ -107,26 +150,56 @@ class GameSessionState {
       shuffleNonce: shuffleNonce ?? this.shuffleNonce,
       isCompleted: isCompleted ?? this.isCompleted,
       lastRewardEarned: lastRewardEarned ?? this.lastRewardEarned,
+      practiceFoundWords: practiceFoundWords ?? this.practiceFoundWords,
+      practiceBonusWords: practiceBonusWords ?? this.practiceBonusWords,
+      practiceRevealedCells:
+          practiceRevealedCells ?? this.practiceRevealedCells,
+      practiceUnlockedClues:
+          practiceUnlockedClues ?? this.practiceUnlockedClues,
+      practiceRevealCounts: practiceRevealCounts ?? this.practiceRevealCounts,
     );
   }
 }
 
 class GameSessionController extends Notifier<GameSessionState> {
-  GameSessionController(this._level);
+  GameSessionController(this._key);
 
-  final LevelModel _level;
+  final GameSessionKey _key;
   final Random _random = Random();
+
+  LevelModel get _level => _key.level;
+  bool get _isPractice => _key.isPractice;
 
   @override
   GameSessionState build() {
     final progress = ref.read(progressProvider);
-    final found = progress.foundWordsFor(_level.id);
-    final alreadyDone =
-        _level.words.every((w) => found.contains(w.word.toUpperCase()));
+    final dictionary = ref.read(wordDictionaryProvider);
+    final bucket2Valid = ref.read(validBonusWordsProvider);
+    final bonusMeta = ref.read(bonusWordMetaProvider);
+    final activeLevel = _isPractice
+        ? _key.level
+        : applySavedSubstitutions(
+            level: _key.level,
+            slotOverrides: progress.substitutionsFor(_key.level.id),
+            dictionary: dictionary,
+            validBonusWords: bucket2Valid,
+            bonusWordMeta: bonusMeta,
+          );
+
+    final letters = List<String>.from(activeLevel.letters);
+    if (_isPractice && letters.length > 1) {
+      letters.shuffle(_random);
+    }
+
+    final found = progress.foundWordsFor(activeLevel.id);
+    final alreadyDone = _isPractice
+        ? false
+        : activeLevel.words.every((w) => found.contains(w.word.toUpperCase()));
 
     return GameSessionState(
-      level: _level,
-      wheelLetters: List<String>.from(_level.letters),
+      level: activeLevel,
+      isPractice: _isPractice,
+      wheelLetters: letters,
       activeWord: '',
       selectedWordForClue: null,
       lastWordFound: null,
@@ -136,8 +209,33 @@ class GameSessionController extends Notifier<GameSessionState> {
       shuffleNonce: 0,
       isCompleted: alreadyDone,
       lastRewardEarned: 0,
+      practiceFoundWords: const {},
+      practiceBonusWords: const {},
+      practiceRevealedCells: const {},
+      practiceUnlockedClues: const {},
+      practiceRevealCounts: const {},
     );
   }
+
+  Set<String> _currentFoundWords() => _isPractice
+      ? state.practiceFoundWords
+      : ref.read(progressProvider).foundWordsFor(_level.id);
+
+  Set<String> _currentBonusWords() => _isPractice
+      ? state.practiceBonusWords
+      : ref.read(progressProvider).bonusWordsFor(_level.id);
+
+  Set<String> _currentRevealedCells() => _isPractice
+      ? state.practiceRevealedCells
+      : ref.read(progressProvider).revealedCellsFor(_level.id);
+
+  Set<ClueType> _currentUnlockedClues(String word) => _isPractice
+      ? (state.practiceUnlockedClues[word.toUpperCase()] ?? const {})
+      : ref.read(progressProvider).unlockedCluesFor(_level.id, word);
+
+  int _currentRevealCount(String word) => _isPractice
+      ? (state.practiceRevealCounts[word.toUpperCase()] ?? 0)
+      : ref.read(progressProvider).letterRevealCountFor(_level.id, word);
 
   void updateActiveWord(String word) {
     state = state.copyWith(activeWord: word.toUpperCase());
@@ -154,7 +252,7 @@ class GameSessionController extends Notifier<GameSessionState> {
 
   /// Selects/toggles an unsolved word when the user taps a board cell.
   void toggleUnsolvedSelection(List<CrosswordWord> cellWords) {
-    final found = ref.read(progressProvider).foundWordsFor(_level.id);
+    final found = _currentFoundWords();
     final unsolved = cellWords.where((w) => !found.contains(w.word)).toList();
     if (unsolved.isEmpty) return;
 
@@ -171,7 +269,6 @@ class GameSessionController extends Notifier<GameSessionState> {
     // Intersection cell: toggle between crossing unsolved words.
     final idx = unsolved.indexWhere((w) => w.word == current);
     if (idx == -1) {
-      // Prefer longer word on first tap of a crossing cell.
       final sorted = List<CrosswordWord>.from(unsolved)
         ..sort((a, b) => b.length.compareTo(a.length));
       state = state.copyWith(selectedWordForClue: sorted.first.word);
@@ -187,9 +284,9 @@ class GameSessionController extends Notifier<GameSessionState> {
   ///    3-letter word while any 4+ letter unsolved word exists.
   ///    If [preferredClueType] is given, prefer words that have that clue.
   CrosswordWord? resolveTargetWord({ClueType? preferredClueType}) {
-    final found = ref.read(progressProvider).foundWordsFor(_level.id);
+    final found = _currentFoundWords();
     final unsolved =
-        _level.words.where((w) => !found.contains(w.word)).toList();
+        state.level.words.where((w) => !found.contains(w.word)).toList();
     if (unsolved.isEmpty) return null;
 
     final selected = state.selectedWordForClue;
@@ -221,7 +318,6 @@ class GameSessionController extends Notifier<GameSessionState> {
   void shuffleLetters() {
     final next = List<String>.from(state.wheelLetters);
     if (next.length > 1) {
-      // Ensure shuffle actually changes the order when possible.
       for (var attempt = 0; attempt < 6; attempt++) {
         next.shuffle(_random);
         var changed = false;
@@ -260,11 +356,12 @@ class GameSessionController extends Notifier<GameSessionState> {
     final audio = ref.read(audioServiceProvider);
     final haptics = ref.read(hapticsServiceProvider);
 
-    final foundTargets = progress.foundWordsFor(_level.id);
-    final foundBonus = progress.bonusWordsFor(_level.id);
+    final activeLevel = state.level;
+    final foundTargets = _currentFoundWords();
+    final foundBonus = _currentBonusWords();
 
     // 1. Target crossword word
-    if (_level.wordSet.contains(word)) {
+    if (activeLevel.wordSet.contains(word)) {
       if (foundTargets.contains(word)) {
         audio.play(SfxEvent.alreadyFound, enabled: progress.soundEnabled);
         haptics.tap(enabled: progress.hapticsEnabled);
@@ -279,15 +376,26 @@ class GameSessionController extends Notifier<GameSessionState> {
         );
       }
 
-      await progressNotifier.recordTargetWord(levelId: _level.id, word: word);
+      Set<String> updatedFound;
+      if (_isPractice) {
+        updatedFound = Set<String>.from(state.practiceFoundWords)..add(word);
+        state = state.copyWith(practiceFoundWords: updatedFound);
+      } else {
+        await progressNotifier.recordTargetWord(levelId: _level.id, word: word);
+        updatedFound = ref.read(progressProvider).foundWordsFor(_level.id);
+      }
 
-      final updatedFound = ref.read(progressProvider).foundWordsFor(_level.id);
-      final completedNow =
-          _level.words.every((w) => updatedFound.contains(w.word.toUpperCase()));
+      final completedNow = activeLevel.words
+          .every((w) => updatedFound.contains(w.word.toUpperCase()));
 
       var reward = 0;
       if (completedNow && !state.isCompleted) {
-        reward = await progressNotifier.markLevelCompleted(_level);
+        if (_isPractice) {
+          reward = GameConstants.practiceReplayReward;
+          await progressNotifier.addCoins(reward);
+        } else {
+          reward = await progressNotifier.markLevelCompleted(activeLevel);
+        }
         audio.play(SfxEvent.levelComplete, enabled: progress.soundEnabled);
         haptics.celebrate(enabled: progress.hapticsEnabled);
       } else {
@@ -313,8 +421,98 @@ class GameSessionController extends Notifier<GameSessionState> {
       );
     }
 
-    // 2. Bonus word
-    if (_level.bonusSet.contains(word)) {
+    // 2. Valid substitution into an unsolved slot (e.g. ROSE instead of RIDE,
+    // or a valid Bucket 2 word like TICK instead of SICK).
+    final dictionary = ref.read(wordDictionaryProvider);
+    final bucket2Valid = ref.read(validBonusWordsProvider);
+    final bonusMeta = ref.read(bonusWordMetaProvider);
+    final unlockedMap = <String, Set<ClueType>>{
+      for (final w in activeLevel.words) w.word: _currentUnlockedClues(w.word),
+    };
+    final substitution = SubstitutionResolver.trySubstitute(
+      level: activeLevel,
+      candidateRaw: word,
+      foundWords: foundTargets,
+      revealedCells: _currentRevealedCells(),
+      unlockedCluesByWord: unlockedMap,
+      dictionary: dictionary,
+      validBonusWords: bucket2Valid,
+      bonusWordMeta: bonusMeta,
+    );
+
+    if (substitution != null) {
+      final swappedLevel = substitution.updatedLevel;
+      final slotUpdates = <String, String>{
+        substitution.slotKey: substitution.substitutedWord,
+        ...substitution.changedCrossingSlots,
+      };
+
+      Set<String> updatedFound;
+      if (_isPractice) {
+        updatedFound = Set<String>.from(state.practiceFoundWords)..add(word);
+        state = state.copyWith(
+          level: swappedLevel,
+          practiceFoundWords: updatedFound,
+        );
+      } else {
+        await progressNotifier.recordSubstitutions(
+          levelId: _level.id,
+          slotUpdates: slotUpdates,
+        );
+        final hasMeaning = dictionary.containsKey(word) ||
+            (bonusMeta[word]?.meaning.trim().isNotEmpty ?? false);
+        await progressNotifier.recordTargetWord(
+          levelId: _level.id,
+          word: word,
+          addToDictionary: hasMeaning,
+        );
+        updatedFound = ref.read(progressProvider).foundWordsFor(_level.id);
+      }
+
+      final completedNow = swappedLevel.words
+          .every((w) => updatedFound.contains(w.word.toUpperCase()));
+
+      var reward = 0;
+      if (completedNow && !state.isCompleted) {
+        if (_isPractice) {
+          reward = GameConstants.practiceReplayReward;
+          await progressNotifier.addCoins(reward);
+        } else {
+          reward = await progressNotifier.markLevelCompleted(swappedLevel);
+        }
+        audio.play(SfxEvent.levelComplete, enabled: progress.soundEnabled);
+        haptics.celebrate(enabled: progress.hapticsEnabled);
+      } else {
+        audio.play(SfxEvent.wordFound, enabled: progress.soundEnabled);
+        haptics.success(enabled: progress.hapticsEnabled);
+      }
+
+      state = state.copyWith(
+        level: swappedLevel,
+        lastWordFound: word,
+        clearSelectedWord: state.selectedWordForClue == substitution.originalWord,
+        feedbackKind: SubmitFeedbackKind.foundTarget,
+        feedbackNonce: state.feedbackNonce + 1,
+        isCompleted: completedNow,
+        lastRewardEarned: completedNow ? reward : state.lastRewardEarned,
+      );
+
+      return SubmitResult(
+        kind: SubmitFeedbackKind.foundTarget,
+        word: word,
+        levelJustCompleted: completedNow,
+        rewardEarned: reward,
+        message: '$word fits — Nice!',
+      );
+    }
+
+    // 3. Bonus word (level bonus list, Bucket 1 non-fitting word, or Bucket 2 plain valid word)
+    final isKnownBonus = canFormWord(word, activeLevel.letters) &&
+        (activeLevel.bonusSet.contains(word) ||
+            dictionary.containsKey(word) ||
+            bucket2Valid.contains(word));
+
+    if (isKnownBonus) {
       if (foundBonus.contains(word)) {
         audio.play(SfxEvent.alreadyFound, enabled: progress.soundEnabled);
         haptics.tap(enabled: progress.hapticsEnabled);
@@ -325,11 +523,25 @@ class GameSessionController extends Notifier<GameSessionState> {
         return SubmitResult(
           kind: SubmitFeedbackKind.alreadyFound,
           word: word,
-          message: 'Bonus already saved',
+          message: 'Bonus already found',
         );
       }
 
-      await progressNotifier.recordBonusWord(levelId: _level.id, word: word);
+      final hasMeaning =
+          dictionary.containsKey(word) ||
+          (bonusMeta[word]?.meaning.trim().isNotEmpty ?? false);
+      if (_isPractice) {
+        final nextBonus = Set<String>.from(state.practiceBonusWords)..add(word);
+        state = state.copyWith(practiceBonusWords: nextBonus);
+      } else {
+        // Save to the Learned Dictionary whenever we have a real definition
+        // (viewable in Dictionary and when tapping inside the Bonus Words Jar).
+        await progressNotifier.recordBonusWord(
+          levelId: _level.id,
+          word: word,
+          addToDictionary: hasMeaning,
+        );
+      }
       audio.play(SfxEvent.bonusWordFound, enabled: progress.soundEnabled);
       haptics.success(enabled: progress.hapticsEnabled);
 
@@ -338,10 +550,12 @@ class GameSessionController extends Notifier<GameSessionState> {
         feedbackKind: SubmitFeedbackKind.foundBonus,
         feedbackNonce: state.feedbackNonce + 1,
       );
+      // Keep the in-game bonus toast crisp and uncluttered; meanings live in
+      // the Dictionary and inside the Bonus Words Jar on tap.
       return SubmitResult(
         kind: SubmitFeedbackKind.foundBonus,
         word: word,
-        message: '+1 Bonus word!',
+        message: _isPractice ? 'Bonus word!' : '+1 Bonus word!',
       );
     }
 
@@ -363,19 +577,40 @@ class GameSessionController extends Notifier<GameSessionState> {
     required String word,
     required ClueType clueType,
   }) async {
+    final upper = word.toUpperCase();
     final progress = ref.read(progressProvider);
-    final ok = await ref.read(progressProvider.notifier).unlockClue(
-          levelId: _level.id,
-          word: word,
-          clueType: clueType,
-        );
+    final progressNotifier = ref.read(progressProvider.notifier);
+
+    bool ok;
+    if (_isPractice) {
+      if (_currentUnlockedClues(upper).contains(clueType)) {
+        ok = true;
+      } else {
+        ok = await progressNotifier.spendCoins(clueType.cost);
+        if (ok) {
+          final nextMap = Map<String, Set<ClueType>>.from(
+            state.practiceUnlockedClues
+                .map((k, v) => MapEntry(k, Set<ClueType>.from(v))),
+          );
+          nextMap.putIfAbsent(upper, () => <ClueType>{}).add(clueType);
+          state = state.copyWith(practiceUnlockedClues: nextMap);
+        }
+      }
+    } else {
+      ok = await progressNotifier.unlockClue(
+        levelId: _level.id,
+        word: upper,
+        clueType: clueType,
+      );
+    }
+
     if (ok) {
       ref.read(audioServiceProvider).play(
             SfxEvent.hintUnlocked,
             enabled: progress.soundEnabled,
           );
       ref.read(hapticsServiceProvider).success(enabled: progress.hapticsEnabled);
-      state = state.copyWith(selectedWordForClue: word.toUpperCase());
+      state = state.copyWith(selectedWordForClue: upper);
     } else {
       ref.read(hapticsServiceProvider).error(enabled: progress.hapticsEnabled);
     }
@@ -387,8 +622,9 @@ class GameSessionController extends Notifier<GameSessionState> {
   /// Automatically marks any word (including crossing words) as found once
   /// all of its cells are visible.
   Future<RevealLetterResult> revealLetter(String word) async {
+    final activeLevel = state.level;
     final upper = word.toUpperCase();
-    final matches = _level.words.where((w) => w.word == upper);
+    final matches = activeLevel.words.where((w) => w.word == upper);
     if (matches.isEmpty) {
       return const RevealLetterResult(
         success: false,
@@ -399,7 +635,7 @@ class GameSessionController extends Notifier<GameSessionState> {
     final target = matches.first;
     final progress = ref.read(progressProvider);
     final progressNotifier = ref.read(progressProvider.notifier);
-    final foundTargets = progress.foundWordsFor(_level.id);
+    final foundTargets = _currentFoundWords();
 
     if (foundTargets.contains(upper)) {
       return const RevealLetterResult(
@@ -408,9 +644,9 @@ class GameSessionController extends Notifier<GameSessionState> {
       );
     }
 
-    final revealedCells = progress.revealedCellsFor(_level.id);
+    final revealedCells = _currentRevealedCells();
     final visibleCells = <String>{...revealedCells};
-    for (final w in _level.words) {
+    for (final w in activeLevel.words) {
       if (foundTargets.contains(w.word)) {
         for (final pos in w.cells) {
           visibleCells.add(GameProgress.cellKey(pos.$1, pos.$2));
@@ -418,7 +654,6 @@ class GameSessionController extends Notifier<GameSessionState> {
       }
     }
 
-    // Pick the first unrevealed cell in reading order (left-to-right / top-to-bottom).
     (int, int)? nextCell;
     for (final pos in target.cells) {
       if (!visibleCells.contains(GameProgress.cellKey(pos.$1, pos.$2))) {
@@ -434,61 +669,92 @@ class GameSessionController extends Notifier<GameSessionState> {
       );
     }
 
-    final alreadyCount = progress.letterRevealCountFor(_level.id, upper);
+    final alreadyCount = _currentRevealCount(upper);
     final cost = GameConstants.letterRevealCost(alreadyCount);
 
     if (progress.coins < cost) {
       ref.read(hapticsServiceProvider).error(enabled: progress.hapticsEnabled);
       return RevealLetterResult(
         success: false,
-        message:
-            'Need $cost coins! Find bonus words or finish a puzzle.',
+        message: 'Need $cost coins! Find bonus words or finish a puzzle.',
       );
     }
 
-    final ok = await progressNotifier.revealLetterCell(
-      levelId: _level.id,
-      word: upper,
-      row: nextCell.$1,
-      col: nextCell.$2,
-      cost: cost,
-    );
-    if (!ok) {
-      return const RevealLetterResult(
-        success: false,
-        message: 'Not enough coins.',
+    final cellKey = GameProgress.cellKey(nextCell.$1, nextCell.$2);
+    if (_isPractice) {
+      final paid = await progressNotifier.spendCoins(cost);
+      if (!paid) {
+        return const RevealLetterResult(
+          success: false,
+          message: 'Not enough coins.',
+        );
+      }
+      final nextRevealed = Set<String>.from(state.practiceRevealedCells)
+        ..add(cellKey);
+      final nextCounts = Map<String, int>.from(state.practiceRevealCounts);
+      nextCounts[upper] = (nextCounts[upper] ?? 0) + 1;
+      state = state.copyWith(
+        practiceRevealedCells: nextRevealed,
+        practiceRevealCounts: nextCounts,
       );
+    } else {
+      final ok = await progressNotifier.revealLetterCell(
+        levelId: _level.id,
+        word: upper,
+        row: nextCell.$1,
+        col: nextCell.$2,
+        cost: cost,
+      );
+      if (!ok) {
+        return const RevealLetterResult(
+          success: false,
+          message: 'Not enough coins.',
+        );
+      }
     }
 
     final letter = target.charAt(nextCell.$1, nextCell.$2);
-    visibleCells.add(GameProgress.cellKey(nextCell.$1, nextCell.$2));
+    visibleCells.add(cellKey);
 
-    // Check if revealing this cell finished the target word or any crossing word.
     final completedWords = <String>[];
-    for (final w in _level.words) {
+    final nextPracticeFound = Set<String>.from(state.practiceFoundWords);
+    for (final w in activeLevel.words) {
       if (foundTargets.contains(w.word)) continue;
       final allVisible = w.cells.every(
         (pos) => visibleCells.contains(GameProgress.cellKey(pos.$1, pos.$2)),
       );
       if (allVisible) {
-        await progressNotifier.recordTargetWord(
-          levelId: _level.id,
-          word: w.word,
-        );
+        if (_isPractice) {
+          nextPracticeFound.add(w.word);
+        } else {
+          await progressNotifier.recordTargetWord(
+            levelId: _level.id,
+            word: w.word,
+          );
+        }
         completedWords.add(w.word);
       }
     }
 
-    final updatedFound = ref.read(progressProvider).foundWordsFor(_level.id);
-    final completedNow =
-        _level.words.every((w) => updatedFound.contains(w.word.toUpperCase()));
+    if (_isPractice && completedWords.isNotEmpty) {
+      state = state.copyWith(practiceFoundWords: nextPracticeFound);
+    }
+
+    final updatedFound = _currentFoundWords();
+    final completedNow = activeLevel.words
+        .every((w) => updatedFound.contains(w.word.toUpperCase()));
 
     var reward = 0;
     final audio = ref.read(audioServiceProvider);
     final haptics = ref.read(hapticsServiceProvider);
 
     if (completedNow && !state.isCompleted) {
-      reward = await progressNotifier.markLevelCompleted(_level);
+      if (_isPractice) {
+        reward = GameConstants.practiceReplayReward;
+        await progressNotifier.addCoins(reward);
+      } else {
+        reward = await progressNotifier.markLevelCompleted(activeLevel);
+      }
       audio.play(SfxEvent.levelComplete, enabled: progress.soundEnabled);
       haptics.celebrate(enabled: progress.hapticsEnabled);
     } else if (completedWords.isNotEmpty) {
@@ -509,11 +775,6 @@ class GameSessionController extends Notifier<GameSessionState> {
       lastRewardEarned: completedNow ? reward : state.lastRewardEarned,
     );
 
-    final nextCost = GameConstants.letterRevealCost(alreadyCount + 1);
-    final msg = completedWords.isNotEmpty
-        ? 'Revealed "$letter" and solved ${completedWords.join(', ')}!'
-        : 'Revealed "$letter" for $cost coins! Next letter: $nextCost coins.';
-
     return RevealLetterResult(
       success: true,
       letter: letter,
@@ -521,12 +782,12 @@ class GameSessionController extends Notifier<GameSessionState> {
       completedWords: completedWords,
       levelJustCompleted: completedNow,
       rewardEarned: reward,
-      message: msg,
+      message: '',
     );
   }
 }
 
 final gameSessionProvider = NotifierProvider.autoDispose
-    .family<GameSessionController, GameSessionState, LevelModel>(
+    .family<GameSessionController, GameSessionState, GameSessionKey>(
   GameSessionController.new,
 );

@@ -10,6 +10,7 @@ class LevelCompleteDialog extends StatelessWidget {
     required this.hasNextLevel,
     required this.onNextLevel,
     required this.onGoHome,
+    this.isPractice = false,
   });
 
   final LevelModel level;
@@ -17,17 +18,20 @@ class LevelCompleteDialog extends StatelessWidget {
   final bool hasNextLevel;
   final VoidCallback onNextLevel;
   final VoidCallback onGoHome;
+  final bool isPractice;
 
   @override
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      child: Stack(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
             Container(
               width: 72,
               height: 72,
@@ -43,7 +47,11 @@ class LevelCompleteDialog extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              level.isDaily ? 'Daily Complete!' : '${level.title} Complete!',
+              isPractice
+                  ? 'Practice Complete!'
+                  : (level.isDaily
+                      ? 'Daily Complete!'
+                      : '${level.title} Complete!'),
               style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
@@ -52,7 +60,9 @@ class LevelCompleteDialog extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              level.wonderTitle,
+              isPractice
+                  ? '${level.title} • ${level.wonderTitle}'
+                  : level.wonderTitle,
               style: const TextStyle(
                 fontSize: 14,
                 color: AppTheme.inkMuted,
@@ -100,7 +110,9 @@ class LevelCompleteDialog extends StatelessWidget {
               ),
             const SizedBox(height: 14),
             Text(
-              '${level.words.length} words saved to your Dictionary',
+              isPractice
+                  ? 'Played in fresh practice mode'
+                  : '${level.words.length} words saved to your Dictionary',
               style: const TextStyle(
                 fontSize: 13,
                 color: AppTheme.inkMuted,
@@ -140,8 +152,14 @@ class LevelCompleteDialog extends StatelessWidget {
                     foregroundColor: Colors.white,
                   ),
                   onPressed: onNextLevel,
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('Next Level'),
+                  icon: Icon(
+                    isPractice
+                        ? Icons.shuffle_rounded
+                        : Icons.arrow_forward_rounded,
+                  ),
+                  label: Text(
+                    isPractice ? 'Play Another Random' : 'Next Level',
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -153,8 +171,26 @@ class LevelCompleteDialog extends StatelessWidget {
                 child: const Text('Back to Home'),
               ),
             ),
-          ],
-        ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: Material(
+              color: Colors.grey.shade100,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Review game',
+                visualDensity: VisualDensity.compact,
+                iconSize: 20,
+                color: AppTheme.inkMuted,
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

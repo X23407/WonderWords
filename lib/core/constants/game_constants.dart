@@ -13,6 +13,8 @@ class GameConstants {
   static const int dailyPuzzleReward = 60;
   static const int bonusJarThreshold = 5;
   static const int bonusJarReward = 25;
+  static const int practiceReplayReward = 5;
+  static const int replayNoRepeatWindow = 7;
 
   // Semantic hint costs
   static const int meaningHintCost = 10;

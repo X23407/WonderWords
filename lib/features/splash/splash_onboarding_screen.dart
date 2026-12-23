@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wow_clone/core/constants/game_constants.dart';
 import 'package:wow_clone/core/theme/app_theme.dart';
@@ -87,16 +88,23 @@ class _SplashOnboardingScreenState
     final progress = ref.watch(progressProvider);
     final showSplashOnly = !widget.isReplay && progress.onboardingSeen;
 
-    return Scaffold(
-      body: WonderBackdrop(
-        palette: const WonderPalette(
-          primary: Color(0xFF1E6F9F),
-          secondary: Color(0xFF7BC8E2),
-          accent: Color(0xFF0E3F60),
-          bgTop: Color(0xFFF6D5A7),
-          bgBottom: Color(0xFF1E6F9F),
-          silhouette: 'pyramids',
-        ),
+    const splashPalette = WonderPalette(
+      primary: Color(0xFF1E6F9F),
+      secondary: Color(0xFF7BC8E2),
+      accent: Color(0xFF0E3F60),
+      bgTop: Color(0xFFF6D5A7),
+      bgBottom: Color(0xFF1E6F9F),
+      silhouette: 'pyramids',
+    );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.overlayForBackground(
+        topColor: splashPalette.bgTop,
+        bottomColor: splashPalette.bgBottom,
+      ),
+      child: Scaffold(
+        body: WonderBackdrop(
+          palette: splashPalette,
         child: SafeArea(
           child: showSplashOnly
               ? Center(
@@ -104,23 +112,22 @@ class _SplashOnboardingScreenState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 84,
-                        height: 84,
+                        width: 104,
+                        height: 104,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.92),
-                          borderRadius: BorderRadius.circular(26),
+                          borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.14),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                              color: Colors.black.withValues(alpha: 0.22),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.explore_rounded,
-                          size: 46,
-                          color: Color(0xFF1E6F9F),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          'assets/icon/app_icon.png',
+                          fit: BoxFit.cover,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -276,6 +283,7 @@ class _SplashOnboardingScreenState
                   ),
                 ),
         ),
+      ),
       ),
     );
   }

@@ -7,6 +7,8 @@ class WordMeta {
     required this.synonyms,
     required this.antonyms,
     required this.example,
+    this.difficulty = 1,
+    this.tags = const ['general'],
   });
 
   final String word;
@@ -14,6 +16,8 @@ class WordMeta {
   final List<String> synonyms;
   final List<String> antonyms;
   final String example;
+  final int difficulty;
+  final List<String> tags;
 
   bool hasClue(ClueType type) {
     switch (type) {
@@ -42,6 +46,18 @@ class WordMeta {
     }
   }
 
+  /// Lightweight entry for valid Bucket 2 bonus words (meaning included when
+  /// available, no rich clue metadata for puzzle generation).
+  factory WordMeta.plain(String word, {String meaning = ''}) {
+    return WordMeta(
+      word: word.toUpperCase(),
+      meaning: meaning,
+      synonyms: const [],
+      antonyms: const [],
+      example: '',
+    );
+  }
+
   factory WordMeta.fromJson(String word, Map<String, dynamic> json) {
     return WordMeta(
       word: word.toUpperCase(),
@@ -53,6 +69,10 @@ class WordMeta {
           .map((e) => e.toString())
           .toList(),
       example: json['example'] as String? ?? '',
+      difficulty: (json['difficulty'] as num?)?.toInt() ?? 1,
+      tags: (json['tags'] as List<dynamic>? ?? const ['general'])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 }

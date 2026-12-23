@@ -116,7 +116,7 @@ class BonusJarSheet extends ConsumerWidget {
             ],
             const SizedBox(height: 18),
             Text(
-              'Found in this puzzle (${foundBonus.length} / ${level.bonusWords.length})',
+              'Found in this puzzle (${foundBonus.length})',
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 14,
@@ -155,25 +155,56 @@ class BonusJarSheet extends ConsumerWidget {
                         showDialog<void>(
                           context: context,
                           builder: (ctx) => AlertDialog(
-                            title: Text(word),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            title: Text(
+                              word,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: level.palette.accent,
+                              ),
+                            ),
                             content: SingleChildScrollView(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(meta.meaning),
-                                  if (meta.synonyms.isNotEmpty) ...[
-                                    const SizedBox(height: 8),
+                                  if (meta.meaning.trim().isNotEmpty)
                                     Text(
-                                      'Synonyms: ${meta.synonyms.join(', ')}',
-                                      style: const TextStyle(fontSize: 13),
+                                      meta.meaning,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        color: AppTheme.inkDark,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  if (meta.synonyms.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    _BonusDetailRow(
+                                      badge: 'SYN',
+                                      color: AppTheme.successTeal,
+                                      text: meta.synonyms.join(', '),
                                     ),
                                   ],
                                   if (meta.antonyms.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Antonyms: ${meta.antonyms.join(', ')}',
-                                      style: const TextStyle(fontSize: 13),
+                                    const SizedBox(height: 8),
+                                    _BonusDetailRow(
+                                      badge: 'ANT',
+                                      color: AppTheme.errorCoral,
+                                      text: meta.antonyms.join(', '),
+                                    ),
+                                  ],
+                                  if (meta.example.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    _BonusDetailRow(
+                                      badge: 'EX',
+                                      color: AppTheme.coinGoldDark,
+                                      text: meta.example.replaceAll(
+                                        '____',
+                                        word.toLowerCase(),
+                                      ),
+                                      italic: true,
                                     ),
                                   ],
                                 ],
@@ -195,6 +226,57 @@ class BonusJarSheet extends ConsumerWidget {
         ),
         ),
       ),
+    );
+  }
+}
+
+class _BonusDetailRow extends StatelessWidget {
+  const _BonusDetailRow({
+    required this.badge,
+    required this.color,
+    required this.text,
+    this.italic = false,
+  });
+
+  final String badge;
+  final Color color;
+  final String text;
+  final bool italic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            badge,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppTheme.inkDark,
+              fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+              height: 1.35,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

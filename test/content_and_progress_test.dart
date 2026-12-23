@@ -2,28 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wow_clone/core/constants/game_constants.dart';
+import 'package:wow_clone/core/puzzle/level_profile.dart';
+import 'package:wow_clone/core/puzzle/word_rules.dart';
+import 'package:wow_clone/core/theme/wonder_palette.dart';
 import 'package:wow_clone/data/models/game_progress.dart';
 import 'package:wow_clone/data/models/level_model.dart';
+import 'package:wow_clone/data/models/word_entry.dart';
 import 'package:wow_clone/data/repositories/content_repository.dart';
+import 'package:wow_clone/features/dictionary/dictionary_screen.dart';
 import 'package:wow_clone/state/game_controller.dart';
 import 'package:wow_clone/state/providers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-
-  bool canFormWord(String word, List<String> letters) {
-    final counts = <String, int>{};
-    for (final l in letters) {
-      counts[l.toUpperCase()] = (counts[l.toUpperCase()] ?? 0) + 1;
-    }
-    for (final rune in word.toUpperCase().runes) {
-      final ch = String.fromCharCode(rune);
-      final left = counts[ch] ?? 0;
-      if (left <= 0) return false;
-      counts[ch] = left - 1;
-    }
-    return true;
-  }
 
   void assertValidGrid(LevelModel level) {
     final grid = <(int, int), String>{};
@@ -52,21 +43,46 @@ void main() {
     }
   }
 
-  test('All bundled wonders, levels, and daily puzzles load and validate', () async {
+  test('Generated levels 1-20 and daily puzzles load and validate cleanly',
+      () async {
     const repo = ContentRepository();
     final content = await repo.loadAll();
 
-    expect(content.wonders.length, 4);
-    expect(content.allCampaignLevels.length, 18);
     expect(content.dailyTemplates.length, 7);
+    expect(content.validBonusWords.length, greaterThan(20000));
+    expect(
+      content.bonusWordMeta.length,
+      content.validBonusWords.length,
+      reason: 'Every Bucket 2 word must have offline metadata',
+    );
+    expect(content.findMeta('TICK')?.meaning, isNotEmpty);
+    expect(content.findMeta('SIC')?.meaning, isNotEmpty);
+    expect(content.findMeta('HAPPILY')?.synonyms, isNotEmpty);
+    expect(content.findMeta('HAPPILY')?.antonyms, isNotEmpty);
+    expect(content.findMeta('HAPPILY')?.example, isNotEmpty);
 
-    final totalCampaignWords = content.allCampaignLevels
-        .fold<int>(0, (sum, l) => sum + l.words.length);
-    expect(totalCampaignWords, greaterThanOrEqualTo(95));
-    expect(totalCampaignWords, lessThanOrEqualTo(115));
+    // Check first 25 generated levels (Easy 1–10 + Easy+ 11–20 + Medium 21–25)
+    // and verify zero crossing conflicts AND no repeats within the last 7 levels.
+    final recentByLevel = <int, Set<String>>{};
+    for (var n = 1; n <= 25; n++) {
+      final lv = content.level(n);
+      expect(lv.id, 'level_$n');
+      expect(lv.number, n);
+      expect(lv.words.length, greaterThanOrEqualTo(2));
+      assertValidGrid(lv);
+      expect(hasValidCrossings(lv.words), isTrue);
 
-    for (final level in content.allCampaignLevels) {
-      assertValidGrid(level);
+      for (var prev = n - 7; prev < n; prev++) {
+        if (prev < 1) continue;
+        final overlap = lv.wordSet.intersection(recentByLevel[prev]!);
+        expect(
+          overlap,
+          isEmpty,
+          reason:
+              'Level $n repeated word(s) $overlap from Level $prev (7-level cooldown)',
+        );
+      }
+      recentByLevel[n] = lv.wordSet;
     }
 
     for (var i = 0; i < content.dailyTemplates.length; i++) {
@@ -81,23 +97,23 @@ void main() {
   test('GameProgress JSON round-trip preserves all fields', () {
     final original = GameProgress.initial().copyWith(
       coins: 245,
-      completedLevelIds: {'giza_1', 'giza_2'},
+      completedLevelIds: {'level_1', 'level_2'},
       foundWordsByLevel: {
-        'giza_1': {'CARE', 'RACE'},
+        'level_1': {'CARE', 'RACE'},
       },
       bonusWordsByLevel: {
-        'giza_1': {'CAR'},
+        'level_1': {'CAR'},
       },
       unlockedCluesByLevel: {
-        'giza_1': {
+        'level_1': {
           'ACRE': {'meaning', 'synonym'},
         },
       },
       revealedCellsByLevel: {
-        'giza_1': {'0,0', '0,1'},
+        'level_1': {'0,0', '0,1'},
       },
       letterRevealCountByLevel: {
-        'giza_1': {'CARE': 2},
+        'level_1': {'CARE': 2},
       },
       bonusJarCount: 3,
       learnedWords: {'CARE', 'RACE', 'CAR'},
@@ -107,32 +123,95 @@ void main() {
       soundEnabled: false,
       hapticsEnabled: true,
       onboardingSeen: true,
+      endlessNoHintStreak: 6,
+      bestEndlessNoHintStreak: 9,
     );
 
     final restored = GameProgress.fromJson(original.toJson());
     expect(restored.coins, 245);
-    expect(restored.completedLevelIds, {'giza_1', 'giza_2'});
-    expect(restored.foundWordsFor('giza_1'), {'CARE', 'RACE'});
-    expect(restored.bonusWordsFor('giza_1'), {'CAR'});
+    expect(restored.completedLevelIds, {'level_1', 'level_2'});
+    expect(restored.foundWordsFor('level_1'), {'CARE', 'RACE'});
+    expect(restored.bonusWordsFor('level_1'), {'CAR'});
     expect(
-      restored.unlockedCluesFor('giza_1', 'ACRE'),
+      restored.unlockedCluesFor('level_1', 'ACRE'),
       {ClueType.meaning, ClueType.synonym},
     );
-    expect(restored.revealedCellsFor('giza_1'), {'0,0', '0,1'});
-    expect(restored.letterRevealCountFor('giza_1', 'CARE'), 2);
+    expect(restored.revealedCellsFor('level_1'), {'0,0', '0,1'});
+    expect(restored.letterRevealCountFor('level_1', 'CARE'), 2);
     expect(restored.bonusJarCount, 3);
     expect(restored.learnedWords, {'CARE', 'RACE', 'CAR'});
     expect(restored.dailyStreak, 4);
     expect(restored.soundEnabled, isFalse);
     expect(restored.onboardingSeen, isTrue);
+    expect(restored.endlessNoHintStreak, 6);
+    expect(restored.bestEndlessNoHintStreak, 9);
   });
 
-  test('Semantic clue unlocking, bonus jar, and level completion economy', () async {
+  test('10 distinct chapters cover L1–100 and Endless Horizon tracks No-Hint Streak',
+      () async {
+    expect(WonderPalette.chapters.length, 10);
+    expect(WonderPalette.campaignLevelCount, 100);
+    final titles = WonderPalette.chapters.map((c) => c.title).toSet();
+    expect(titles.length, 10);
+    expect(WonderPalette.themeForLevel(1).title, 'Sunlit Giza');
+    expect(WonderPalette.themeForLevel(10).title, 'Sunlit Giza');
+    expect(WonderPalette.themeForLevel(11).title, 'Aegean Breeze');
+    expect(WonderPalette.themeForLevel(100).title, 'Ivory Citadel');
+    expect(WonderPalette.themeForLevel(101).title, 'Endless Horizon');
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    final notifier = container.read(progressProvider.notifier);
+    LevelModel dummyLevel(int n) => LevelModel(
+          id: 'level_$n',
+          number: n,
+          title: 'Level $n',
+          wonderId: WonderPalette.themeForLevel(n).id,
+          wonderTitle: WonderPalette.themeForLevel(n).title,
+          palette: WonderPalette.themeForLevel(n).palette,
+          letters: const ['S', 'T', 'A', 'R'],
+          rows: 1,
+          cols: 4,
+          words: const [],
+          bonusWords: const [],
+        );
+
+    expect(container.read(progressProvider).isEndlessUnlocked, isFalse);
+    await notifier.markLevelCompleted(dummyLevel(100));
+    expect(container.read(progressProvider).isEndlessUnlocked, isTrue);
+    expect(container.read(progressProvider).endlessLevelsCleared, 0);
+
+    // Flawless Endless clear 1 & 2 -> streak grows to 2, best = 2.
+    await notifier.markLevelCompleted(dummyLevel(101));
+    await notifier.markLevelCompleted(dummyLevel(102));
+    expect(container.read(progressProvider).endlessLevelsCleared, 2);
+    expect(container.read(progressProvider).endlessNoHintStreak, 2);
+    expect(container.read(progressProvider).bestEndlessNoHintStreak, 2);
+
+    // Using a hint on Endless Level 103 resets current streak while keeping Best = 2.
+    await notifier.unlockClue(
+      levelId: 'level_103',
+      word: 'STAR',
+      clueType: ClueType.meaning,
+    );
+    await notifier.markLevelCompleted(dummyLevel(103));
+    expect(container.read(progressProvider).endlessLevelsCleared, 3);
+    expect(container.read(progressProvider).endlessNoHintStreak, 0);
+    expect(container.read(progressProvider).bestEndlessNoHintStreak, 2);
+  });
+
+  test('Semantic clue unlocking, bonus jar, and level completion economy',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     const repo = ContentRepository();
     final content = await repo.loadAll();
-    final level = content.allCampaignLevels.first;
+    final level = content.level(1);
 
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -142,9 +221,9 @@ void main() {
     final initialCoins = container.read(progressProvider).coins;
     expect(initialCoins, GameConstants.startingCoins);
 
-    final controller = container.read(gameSessionProvider(level).notifier);
+    final controller =
+        container.read(gameSessionProvider(GameSessionKey(level)).notifier);
 
-    // Unlock a meaning clue once (charges coins)
     final firstWord = level.words.first.word;
     final unlocked = await controller.unlockSemanticClue(
       word: firstWord,
@@ -197,11 +276,11 @@ void main() {
     expect(
       finalResult?.rewardEarned,
       GameConstants.levelBaseReward +
-          level.words.length * GameConstants.levelPerWordReward,
+          level.words.length * GameConstants.levelPerWordReward +
+          LevelProfile.forLevel(level.number).coinBonus,
     );
     expect(container.read(progressProvider).isLevelCompleted(level.id), isTrue);
 
-    // Re-submitting found word returns alreadyFound
     final dup = await controller.submitWord(level.words.first.word);
     expect(dup.kind, SubmitFeedbackKind.alreadyFound);
   });
@@ -212,9 +291,8 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     const repo = ContentRepository();
     final content = await repo.loadAll();
-    final level = content.allCampaignLevels.first; // giza_1
+    final level = content.level(1);
 
-    // Pick the longest word in giza_1 (4 letters)
     final targetWord =
         level.words.reduce((a, b) => a.length >= b.length ? a : b);
     expect(targetWord.length, greaterThanOrEqualTo(4));
@@ -224,70 +302,57 @@ void main() {
     );
     addTearDown(container.dispose);
 
-    // Give enough coins for 4 progressive reveals (30+35+40+45 = 150)
-    await container.read(progressProvider.notifier).recordBonusWord(
-          levelId: level.id,
-          word: 'CAR',
-        );
-    final prefsWithCoins = GameProgress.initial().copyWith(coins: 150);
-    await container.read(progressRepositoryProvider).save(prefsWithCoins);
+    // Enough coins for progressive reveals on every letter of targetWord
+    final totalNeeded = List.generate(
+      targetWord.length,
+      (i) => GameConstants.letterRevealCost(i),
+    ).fold<int>(0, (s, c) => s + c);
+    await container
+        .read(progressRepositoryProvider)
+        .save(GameProgress.initial().copyWith(coins: totalNeeded));
     container.invalidate(progressProvider);
 
-    final controller = container.read(gameSessionProvider(level).notifier);
+    final controller =
+        container.read(gameSessionProvider(GameSessionKey(level)).notifier);
 
-    // 1st reveal: 30 coins
-    final r1 = await controller.revealLetter(targetWord.word);
-    expect(r1.success, isTrue);
-    expect(r1.costPaid, 30);
-    expect(r1.letter, targetWord.word[0]);
-    expect(container.read(progressProvider).coins, 120);
-    expect(
-      container.read(progressProvider).letterRevealCountFor(level.id, targetWord.word),
-      1,
-    );
+    var remainingCoins = totalNeeded;
+    RevealLetterResult? lastRes;
+    for (var i = 0; i < targetWord.length; i++) {
+      final expectedCost = GameConstants.letterRevealCost(i);
+      lastRes = await controller.revealLetter(targetWord.word);
+      expect(lastRes.success, isTrue);
+      expect(lastRes.costPaid, expectedCost);
+      expect(lastRes.letter, targetWord.word[i]);
+      remainingCoins -= expectedCost;
+      expect(container.read(progressProvider).coins, remainingCoins);
+    }
 
-    // 2nd reveal: 35 coins
-    final r2 = await controller.revealLetter(targetWord.word);
-    expect(r2.success, isTrue);
-    expect(r2.costPaid, 35);
-    expect(r2.letter, targetWord.word[1]);
-    expect(container.read(progressProvider).coins, 85);
-
-    // 3rd reveal: 40 coins
-    final r3 = await controller.revealLetter(targetWord.word);
-    expect(r3.success, isTrue);
-    expect(r3.costPaid, 40);
-    expect(r3.letter, targetWord.word[2]);
-    expect(container.read(progressProvider).coins, 45);
-
-    // 4th reveal: 45 coins -> solves the word automatically
-    final r4 = await controller.revealLetter(targetWord.word);
-    expect(r4.success, isTrue);
-    expect(r4.costPaid, 45);
-    expect(r4.letter, targetWord.word[3]);
-    expect(r4.completedWords, contains(targetWord.word));
+    expect(lastRes?.completedWords, contains(targetWord.word));
     expect(container.read(progressProvider).coins, 0);
     expect(
       container.read(progressProvider).foundWordsFor(level.id),
       contains(targetWord.word),
     );
 
-    // Rejects when player cannot afford another word's first reveal (30 coins)
     final other = level.words.firstWhere(
-      (w) => !container.read(progressProvider).foundWordsFor(level.id).contains(w.word),
+      (w) => !container
+          .read(progressProvider)
+          .foundWordsFor(level.id)
+          .contains(w.word),
     );
     final blocked = await controller.revealLetter(other.word);
     expect(blocked.success, isFalse);
   });
 
-  test('GameProgress.fromJson stays backward-compatible without reveal keys', () {
+  test('GameProgress.fromJson stays backward-compatible without reveal keys',
+      () {
     final legacy = GameProgress.fromJson({
       'coins': 80,
-      'completedLevelIds': ['giza_1'],
+      'completedLevelIds': ['level_1'],
     });
     expect(legacy.coins, 80);
-    expect(legacy.revealedCellsFor('giza_1'), isEmpty);
-    expect(legacy.letterRevealCountFor('giza_1', 'CARE'), 0);
+    expect(legacy.revealedCellsFor('level_1'), isEmpty);
+    expect(legacy.letterRevealCountFor('level_1', 'CARE'), 0);
     expect(legacy.toastDurationSeconds, GameConstants.defaultToastSeconds);
   });
 
@@ -303,16 +368,13 @@ void main() {
       container.read(progressProvider).toastDurationSeconds,
       GameConstants.defaultToastSeconds,
     );
-
     await container.read(progressProvider.notifier).setToastDurationSeconds(7);
     expect(container.read(progressProvider).toastDurationSeconds, 7);
-
     await container.read(progressProvider.notifier).setToastDurationSeconds(99);
     expect(
       container.read(progressProvider).toastDurationSeconds,
       GameConstants.maxToastSeconds,
     );
-
     await container.read(progressProvider.notifier).setToastDurationSeconds(0);
     expect(
       container.read(progressProvider).toastDurationSeconds,
@@ -326,18 +388,22 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     const repo = ContentRepository();
     final content = await repo.loadAll();
-    // giza_1 contains 3-letter words (ARC, EAR) and 4-letter words (CARE, RACE, ACRE)
-    final level = content.allCampaignLevels.first;
+
+    // Find a generated level containing both 3-letter and 4+ letter words.
+    final level = List.generate(10, (i) => content.level(i + 1)).firstWhere(
+      (l) =>
+          l.words.any((w) => w.length == 3) &&
+          l.words.any((w) => w.length >= 4),
+    );
 
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );
     addTearDown(container.dispose);
 
-    final controller = container.read(gameSessionProvider(level).notifier);
+    final controller =
+        container.read(gameSessionProvider(GameSessionKey(level)).notifier);
 
-    // Without highlight, repeatedly picking must never choose a 3-letter word
-    // while 4+ letter words remain unsolved.
     for (var i = 0; i < 15; i++) {
       controller.clearSelectedWord();
       final picked = controller.resolveTargetWord();
@@ -345,12 +411,10 @@ void main() {
       expect(picked!.length, greaterThanOrEqualTo(4));
     }
 
-    // Highlighted word always takes priority (even if it is 3 letters)
     final threeLetter = level.words.firstWhere((w) => w.length == 3);
     controller.selectWordForClue(threeLetter.word);
     expect(controller.resolveTargetWord()?.word, threeLetter.word);
 
-    // Solve all 4+ letter words, clear selection -> now falls back to 3-letter word
     controller.clearSelectedWord();
     for (final w in level.words.where((w) => w.length >= 4)) {
       await controller.submitWord(w.word);
@@ -358,5 +422,108 @@ void main() {
     final fallback = controller.resolveTargetWord();
     expect(fallback, isNotNull);
     expect(fallback!.length, 3);
+  });
+
+  test('pickRandomCompletedLevel avoids the last 7 replayed levels', () async {
+    const repo = ContentRepository();
+    final content = await repo.loadAll();
+    final levels = List.generate(10, (i) => content.level(i + 1));
+    final recent7 = levels.take(7).map((l) => l.id).toList();
+
+    final progress = GameProgress.initial().copyWith(
+      completedLevelIds: levels.map((l) => l.id).toSet(),
+      recentReplayLevelIds: recent7,
+    );
+
+    for (var i = 0; i < 20; i++) {
+      final picked = pickRandomCompletedLevel(content, progress);
+      expect(picked, isNotNull);
+      expect(recent7.contains(picked!.id), isFalse);
+    }
+
+    final smallSet = levels.take(4).toList();
+    final smallRecent = [
+      smallSet[2].id,
+      smallSet[0].id,
+      smallSet[3].id,
+      smallSet[1].id,
+    ];
+    final smallProgress = GameProgress.initial().copyWith(
+      completedLevelIds: smallSet.map((l) => l.id).toSet(),
+      recentReplayLevelIds: smallRecent,
+    );
+    expect(
+      pickRandomCompletedLevel(content, smallProgress)?.id,
+      smallSet[2].id,
+    );
+  });
+
+  test('Practice replay starts blank, preserves progress, and awards +5 coins',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    const repo = ContentRepository();
+    final content = await repo.loadAll();
+    final level = content.level(1);
+
+    final container = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(container.dispose);
+
+    final normalCtrl =
+        container.read(gameSessionProvider(GameSessionKey(level)).notifier);
+    for (final w in level.words) {
+      await normalCtrl.submitWord(w.word);
+    }
+    expect(container.read(progressProvider).isLevelCompleted(level.id), isTrue);
+    final coinsAfterCampaign = container.read(progressProvider).coins;
+
+    final practiceKey = GameSessionKey(level, isPractice: true);
+    final practiceState = container.read(gameSessionProvider(practiceKey));
+    expect(practiceState.practiceFoundWords, isEmpty);
+    expect(practiceState.isCompleted, isFalse);
+
+    final practiceCtrl = container.read(gameSessionProvider(practiceKey).notifier);
+    SubmitResult? finalRes;
+    for (final w in level.words) {
+      finalRes = await practiceCtrl.submitWord(w.word);
+    }
+    expect(finalRes?.levelJustCompleted, isTrue);
+    expect(finalRes?.rewardEarned, GameConstants.practiceReplayReward);
+    expect(
+      container.read(progressProvider).coins,
+      coinsAfterCampaign + GameConstants.practiceReplayReward,
+    );
+    expect(container.read(progressProvider).isLevelCompleted(level.id), isTrue);
+  });
+
+  test('Dictionary wildcard and plain search behave accurately', () {
+    const warm = WordMeta(
+      word: 'WARM',
+      meaning: 'Having comfortable moderate heat.',
+      synonyms: ['cozy', 'toasty'],
+      antonyms: ['cold'],
+      example: 'A ____ breeze drifted by.',
+    );
+    const care = WordMeta(
+      word: 'CARE',
+      meaning: 'Serious attention or protection.',
+      synonyms: ['concern'],
+      antonyms: ['neglect'],
+      example: 'Handle with ____.',
+    );
+
+    expect(matchesDictionaryQuery(warm, 'w*'), isTrue);
+    expect(matchesDictionaryQuery(care, 'w*'), isFalse);
+    expect(matchesDictionaryQuery(care, '*re'), isTrue);
+    expect(matchesDictionaryQuery(warm, '*re'), isFalse);
+    expect(matchesDictionaryQuery(care, 'c?re'), isTrue);
+    expect(matchesDictionaryQuery(care, 'c?r'), isFalse);
+    expect(matchesDictionaryQuery(warm, '*ar*'), isTrue);
+    expect(matchesDictionaryQuery(warm, 'cozy'), isTrue);
+    expect(matchesDictionaryQuery(warm, 'heat'), isTrue);
+    expect(matchesDictionaryQuery(care, 'cozy'), isFalse);
+    expect(matchesDictionaryQuery(care, '   '), isTrue);
   });
 }

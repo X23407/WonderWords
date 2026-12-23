@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wow_clone/core/constants/game_constants.dart';
 import 'package:wow_clone/core/theme/app_theme.dart';
+import 'package:wow_clone/core/theme/wonder_palette.dart';
 import 'package:wow_clone/core/utils/date_key.dart';
 import 'package:wow_clone/core/widgets/coin_pill.dart';
 import 'package:wow_clone/core/widgets/wonder_backdrop.dart';
@@ -36,14 +38,17 @@ class HomeScreen extends ConsumerWidget {
         final todayKey = DateKey.today();
         final dailyDone = progress.completedDailyDates.contains(todayKey);
         final dailyPuzzle = content.dailyPuzzleForDate(DateTime.now(), todayKey);
-        final allLevels = content.allCampaignLevels;
-        final doneCount = allLevels
-            .where((l) => progress.isLevelCompleted(l.id))
+        final doneCount = progress.completedLevelIds
+            .where((id) => id.startsWith('level_'))
             .length;
-        final allDone = doneCount == allLevels.length;
 
-        return Scaffold(
-          body: WonderBackdrop(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppTheme.overlayForBackground(
+            topColor: currentLevel.palette.bgTop,
+            bottomColor: currentLevel.palette.bgBottom,
+          ),
+          child: Scaffold(
+            body: WonderBackdrop(
             palette: currentLevel.palette,
             child: SafeArea(
               child: Padding(
@@ -93,7 +98,7 @@ class HomeScreen extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Text(
-                              '${currentLevel.wonderTitle.toUpperCase()}  •  $doneCount/${allLevels.length} LEVELS',
+                              '${currentLevel.wonderTitle.toUpperCase()}  •  $doneCount CLEARED',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
@@ -154,15 +159,13 @@ class HomeScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            allDone ? Icons.replay_rounded : Icons.play_arrow_rounded,
+                          const Icon(
+                            Icons.play_arrow_rounded,
                             size: 28,
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            allDone
-                                ? 'REPLAY ${currentLevel.title.toUpperCase()}'
-                                : 'PLAY ${currentLevel.title.toUpperCase()}',
+                            'PLAY ${currentLevel.title.toUpperCase()}',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w900,
@@ -252,9 +255,18 @@ class HomeScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _QuickTile(
-                            icon: Icons.map_rounded,
-                            label: 'Wonders',
-                            subtitle: '${content.wonders.length} chapters',
+                            icon: currentLevel.number >
+                                    WonderPalette.campaignLevelCount
+                                ? Icons.all_inclusive_rounded
+                                : Icons.map_rounded,
+                            label: currentLevel.number >
+                                    WonderPalette.campaignLevelCount
+                                ? 'Endless'
+                                : 'Chapters',
+                            subtitle: currentLevel.number >
+                                    WonderPalette.campaignLevelCount
+                                ? 'Level ${currentLevel.number}'
+                                : 'Ch ${((currentLevel.number - 1) ~/ WonderPalette.levelsPerChapter) + 1} • L${currentLevel.number}',
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const WorldsScreen(),
@@ -282,6 +294,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ),
         );
       },
     );
